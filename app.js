@@ -116,7 +116,7 @@ function render(){
   card.setAttribute('aria-label',(yes?'Unmark ':'Mark ')+variantName(r)+' '+label(r));
   const sprite=document.createElement('div');sprite.className='sprite';
   if(r.style)sprite.style.cssText=r.style;
-  const img=document.createElement('img');img.loading='lazy';img.alt=variantName(r)+' '+label(r);img.crossOrigin='anonymous';
+  const img=document.createElement('img');img.loading='lazy';img.alt=variantName(r)+' '+label(r);img.crossOrigin='anonymous';img.style.width='var(--w, 104px)';img.style.maxWidth='none';img.style.maxHeight='none';img.style.transform='translate(var(--l, 0), var(--t, 0))';
   const candidates=imageCandidates(r);let imageIndex=0;
   const loadNextImage=()=>{if(imageIndex<candidates.length){img.src=candidates[imageIndex++]}else{img.onerror=null;img.removeAttribute('src');img.alt='Sprite unavailable: '+r.pid}};
   img.onerror=loadNextImage;loadNextImage();sprite.append(img);
@@ -163,8 +163,7 @@ function migrateOldCollection(legacyRows){
    const date=r.released_date.replace(/\//g,'-');
    target=rows.find(x=>+x.dex===+r.dex&&x.debut===date);
   }
-  if(target&&!owned.has(target.pid)){owned.add(target.pid);migrated++}
-  owned.delete(previous);
+  if(target){if(!owned.has(target.pid)){owned.add(target.pid);migrated++}owned.delete(previous)}
  }
  if(migrated||[...owned].some(k=>k.includes('|')))localStorage.setItem('shiny-scout-owned',JSON.stringify([...owned]));
  return migrated;
