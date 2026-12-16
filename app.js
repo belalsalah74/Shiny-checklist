@@ -17,7 +17,7 @@ function isDmax(r){return /\.f(?:DYNAMAX|GIGANTAMAX)(?:_|$)/i.test(r.pid||'')}
 function isShadow(r){return /shadow/i.test((r.tag||'')+' '+(r.suffix||'')+' '+(r.pid||''))}
 function isOriginal(r){return r.pid==='pm'+r.dex}
 function isVariant(r){return !isOriginal(r)}
-function isReleased(r){if(!r.debut)return true;const d=new Date(r.debut+'T00:00:00Z');return !Number.isNaN(+d)&&d<=new Date()}
+function isReleased(r){if(!r.debut)return false;const d=new Date(r.debut+'T00:00:00Z');return !Number.isNaN(+d)&&d<=new Date()}
 function key(r){return r.pid}
 function variantName(r){
  if(isOriginal(r))return '';
@@ -127,7 +127,7 @@ function render(){
   card.setAttribute('aria-label',(yes?'Unmark ':'Mark ')+variantName(r)+' '+label(r));
   const sprite=document.createElement('div');sprite.className='sprite';
   if(r.style)sprite.style.cssText=r.style;
-  const img=document.createElement('img');img.loading='lazy';img.alt=variantName(r)+' '+label(r);img.crossOrigin='anonymous';img.style.width='var(--w, 104px)';img.style.maxWidth='none';img.style.maxHeight='none';img.style.transform='translate(var(--l, 0), var(--t, 0))';
+  const img=document.createElement('img');img.loading='lazy';img.alt=variantName(r)+' '+label(r);img.crossOrigin='anonymous';img.style.width='var(--w, 100%)';img.style.height='auto';img.style.maxWidth='none';img.style.maxHeight='100%';img.style.transform='translate(var(--l, 0), var(--t, 0))';
   const candidates=imageCandidates(r);let imageIndex=0;
   const loadNextImage=()=>{if(imageIndex<candidates.length){img.src=candidates[imageIndex++]}else{img.onerror=null;img.removeAttribute('src');img.alt='Sprite unavailable: '+r.pid}};
   img.onerror=loadNextImage;loadNextImage();sprite.append(img);
