@@ -52,7 +52,9 @@ function imageCandidates(r){
  // Always use the exact form/costume asset ID from Rplus' pm.csv.
  // If the shiny icon is unavailable, fall back only to the non-shiny icon
  // for that same form; never show the base species sprite for a costume.
- return [ASSET_BASE+encodeURIComponent(stem)+'.s.icon.png',ASSET_BASE+encodeURIComponent(stem)+'.icon.png'];
+ const candidates=[ASSET_BASE+encodeURIComponent(stem)+'.s.icon.png',ASSET_BASE+encodeURIComponent(stem)+'.icon.png'];
+ if(isOriginal(r))candidates.push('https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/'+r.dex+'.png','https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/'+r.dex+'.png');
+ return candidates;
 }
 function parseCSV(text){
  const records=[];let row=[],value='',quoted=false;
@@ -142,7 +144,7 @@ function oldPid(r){
  if(r.fn){
   const m=r.fn.match(/^pm0*(\d+)_00_pgo_(.+)$/i);
   if(m)return 'pm'+(+m[1])+'.f'+m[2].replace(/([a-z]+)(20\d{2})/i,'$1_$2').toUpperCase();
-  const n=r.fn.match(/^pm0*(\d+)/i);if(n)return 'pm'+(+n[1]);
+  return null;
  }
  if(r.type==='_51')return 'pm'+r.dex+(/M-X/i.test(r.name_suffix||'')?'.fMEGA_X':'.fMEGA');
  if(r.type==='_52')return 'pm'+r.dex+'.fMEGA_Y';
@@ -161,7 +163,7 @@ function migrateOldCollection(legacyRows){
   let target=rows.find(x=>x.pid===oldPid(r));
   if(!target&&r.released_date){
    const date=r.released_date.replace(/\//g,'-');
-   target=rows.find(x=>+x.dex===+r.dex&&x.debut===date);
+   const dated=rows.filter(x=>+x.dex===+r.dex&&x.debut===date);if(dated.length===1)target=dated[0];
   }
   if(target){if(!owned.has(target.pid)){owned.add(target.pid);migrated++}owned.delete(previous)}
  }
@@ -184,7 +186,7 @@ async function init(){
   rows=parsed.map(r=>{
    const m=String(r.pid||'').match(/^pm(\d+)/i);
    if(!m)return null;
-   return {...r,dex:+m[1],debut:r.debut||'',family_dex:+r.family_dex,tag:r.tag||'',suffix:r.suffix||'',style:r.style||'',wild:typeof r.wild==='boolean'?r.wild:false};
+   return {...r,dex:+m[1],debut:r.debut||'',family_dex:+r.family_dex,tag:r.tag||'',suffix:r.suffix||'',style:r.style||'',wild:r.wild==='true'?true:r.wild==='false'?false:undefined};
   }).filter(r=>r&&isReleased(r));
   if(legacyRes&&legacyRes.ok){try{const legacy=await legacyRes.json();if(Array.isArray(legacy))migrateOldCollection(legacy)}catch(e){console.warn('Legacy collection migration skipped',e)}}
   const genSel=$('generation');
