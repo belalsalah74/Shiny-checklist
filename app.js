@@ -32,11 +32,20 @@ function variantName(r){
  if(/\.fGALARIAN$/i.test(pid))return 'Galarian Form';
  if(/\.fHISUIAN$/i.test(pid))return 'Hisuian Form';
  if(/\.fPALDEA(?:N)?$/i.test(pid))return 'Paldean Form';
+ if(/\.fNORMAL$/i.test(pid))return 'Normal Form';
+ if(/\.fATTACK$/i.test(pid))return 'Attack Form';
+ if(/\.fDEFENSE$/i.test(pid))return 'Defense Form';
+ if(/\.fSPEED$/i.test(pid))return 'Speed Form';
+ if(/\.fALTERED$/i.test(pid))return 'Altered Form';
+ if(/\.fORIGIN$/i.test(pid))return 'Origin Form';
+ if(/\.fINCARNATE$/i.test(pid))return 'Incarnate Form';
+ if(/\.fTHERIAN$/i.test(pid))return 'Therian Form';
+ if(/\.fSKY$/i.test(pid))return 'Sky Form';
  if(suffix){
-  if(suffix==='(A)')return 'Alolan Form';
-  if(suffix==='(G)')return 'Galarian Form';
-  if(suffix==='(H)')return 'Hisuian Form';
-  if(suffix==='(P)')return 'Paldean Form';
+  if(suffix==='(A)'&&/\.fALOLA$/i.test(pid))return 'Alolan Form';
+  if(suffix==='(G)'&&/\.fGALARIAN$/i.test(pid))return 'Galarian Form';
+  if(suffix==='(H)'&&/\.fHISUIAN$/i.test(pid))return 'Hisuian Form';
+  if(suffix==='(P)'&&/\.fPALDEA(?:N)?$/i.test(pid))return 'Paldean Form';
   if(suffix==='(M)')return 'Mega';
   if(suffix==='(M-X)')return 'Mega X';
   if(suffix==='(M-Y)')return 'Mega Y';
