@@ -1,6 +1,7 @@
 const DATA_URL='https://raw.githubusercontent.com/Rplus/pokemongo-shiny/main/src/assets/data/pm.csv';
 const NAME_URL='https://raw.githubusercontent.com/Rplus/pokemongo-shiny/main/src/assets/data/name.csv';
 const LEGACY_DATA_URL='https://raw.githubusercontent.com/Rplus/pokemongo-shiny/main/src/assets/data/pms.json';
+const USER_COLLECTION_URL='./shiny-scout.json.gz.base64';
 const ASSET_BASE='https://cdn.jsdelivr.net/gh/PokeMiners/pogo_assets@master/Images/Pokemon%20-%20256x256/Addressable%20Assets/';
 const $=id=>document.getElementById(id);
 let rows=[],nameMap={},owned=new Set(JSON.parse(localStorage.getItem('shiny-scout-owned')||'[]')),view='missing';
@@ -183,10 +184,10 @@ async function init(){
  try{
   $('status').textContent='Fetching the latest Pokémon list and variant names from Rplus…';
   const needMigration=[...owned].some(k=>k.includes('|'));
-  const requests=[fetchLatest(DATA_URL),fetchLatest(NAME_URL)];
+  const requests=[fetchLatest(DATA_URL),fetchLatest(NAME_URL),fetchLatest(USER_COLLECTION_URL).catch(()=>null)];
   if(needMigration)requests.push(fetchLatest(LEGACY_DATA_URL).catch(()=>null));
   const results=await Promise.all(requests);
-  const [dataRes,nameRes,legacyRes]=results;
+  const [dataRes,nameRes,userCollectionRes,legacyRes]=results;
   if(!dataRes.ok)throw new Error('Pokémon list request failed ('+dataRes.status+')');
   if(!nameRes.ok)throw new Error('Pokémon name list request failed ('+nameRes.status+')');
   const [dataText,nameText]=await Promise.all([dataRes.text(),nameRes.text()]);
@@ -200,7 +201,9 @@ async function init(){
   if(legacyRes&&legacyRes.ok){try{const legacy=await legacyRes.json();if(Array.isArray(legacy))migrateOldCollection(legacy)}catch(e){console.warn('Legacy collection migration skipped',e)}}
   const genSel=$('generation');
   if(!genSel.dataset.loaded){for(let i=1;i<=9;i++){const o=document.createElement('option');o.value=i;o.textContent=['Kanto','Johto','Hoenn','Sinnoh','Unova','Kalos','Alola','Galar','Paldea'][i-1];genSel.append(o)}genSel.dataset.loaded='1'}
-  $('status').textContent='Loaded '+rows.length.toLocaleString()+' shiny entries from Rplus, including named forms and exact sprite IDs.';
+  let restored=0;
+  if(userCollectionRes&&userCollectionRes.ok){try{const saved=await decodeUserCollection(await userCollectionRes.text());restored=applyCollectionData(saved,true);if(restored)localStorage.setItem('shiny-scout-owned',JSON.stringify([...owned]));}catch(err){console.warn('Saved Shiny Scout collection import skipped',err)}}
+  $('status').textContent='Loaded '+rows.length.toLocaleString()+' shiny entries from Rplus. Restored '+restored.toLocaleString()+' saved collection marks.';
   render();
  }catch(e){
   $('status').textContent='Could not load Pokémon data. Check your connection or try again. ('+e.message+')';
@@ -222,23 +225,59 @@ function exportList(){
  const blob=new Blob([JSON.stringify({pokemon},null,2)],{type:'application/json'});
  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='shiny-scout-list.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+function normalizeVariantText(value){return String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'')}
+function collectionVariantMatches(name,entryName,speciesRows){
+ const wanted=normalizeVariantText(name),speciesNames=[entryName,...speciesRows.map(label)].map(normalizeVariantText).filter(Boolean);
+ return speciesRows.filter(r=>{
+  if(isOriginal(r))return false;
+  if(wanted==='shadow'||wanted.startsWith('shadow'))return isShadow(r);
+  const pid=String(r.pid||'').toUpperCase();
+  const region=[['alolan','.FALOLA'],['galarian','.FGALARIAN'],['hisuian','.FHISUIAN'],['paldean','.FPALDEA']].find(([prefix])=>wanted.startsWith(prefix));
+  if(region&&pid.includes(region[1]))return true;
+  const variant=normalizeVariantText(variantName(r));
+  if(!variant)return false;
+  if(wanted===variant)return true;
+  for(const species of speciesNames){
+   if(wanted===variant+species||wanted===species+variant)return true;
+   if(species&&wanted.includes(species)&&wanted.replace(species,'')===variant)return true;
+  }
+  return false;
+ });
+}
+function applyCollectionData(data,mergeOnly=false){
+ if(!data||!data.pokemon||typeof data.pokemon!=='object')throw new Error('Unsupported JSON format');
+ let changed=0;
+ for(const [dex,entry] of Object.entries(data.pokemon)){
+  if(!entry||typeof entry!=='object')continue;
+  const speciesRows=rows.filter(r=>String(r.dex)===String(dex));
+  const setStatus=(matches,value)=>{
+   if(typeof value!=='boolean'||(mergeOnly&&!value))return;
+   for(const r of matches){const k=key(r),before=owned.has(k);if(value&&!before){owned.add(k);changed++}else if(!value&&before){owned.delete(k);changed++}}
+  };
+  if(typeof entry.original==='boolean')setStatus(speciesRows.filter(isOriginal),entry.original);
+  if(entry.variant&&typeof entry.variant==='object')for(const [name,value] of Object.entries(entry.variant)){
+   if(name==='shadow')setStatus(speciesRows.filter(isShadow),value);
+   else if(name==='mega')setStatus(speciesRows.filter(isMega),value);
+   else if(name==='dmax')setStatus(speciesRows.filter(isDmax),value);
+   else setStatus(collectionVariantMatches(name,entry.name,speciesRows),value);
+  }
+  for(const [name,value] of Object.entries(entry)){
+   if(['name','legendary','mythical','gen','wild','original','variant'].includes(name)||typeof value!=='boolean')continue;
+   setStatus(collectionVariantMatches(name,entry.name,speciesRows),value);
+  }
+ }
+ return changed;
+}
+async function decodeUserCollection(text){
+ const binary=atob(text.trim()),bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
+ if(typeof DecompressionStream==='undefined')throw new Error('This browser does not support gzip decompression');
+ const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+ return new Response(stream).json();
+}
 async function importList(file){
  const data=JSON.parse(await file.text());
  if(data.pokemon&&typeof data.pokemon==='object'){
-  let changed=0;
-  for(const [dex,entry] of Object.entries(data.pokemon)){
-   if(!entry||typeof entry!=='object')continue;
-   const speciesRows=rows.filter(r=>String(r.dex)===String(dex));
-   const setStatus=(matches,value)=>{if(typeof value!=='boolean')return;for(const r of matches){const k=key(r),before=owned.has(k);if(value&&!before){owned.add(k);changed++}else if(!value&&before){owned.delete(k);changed++}}};
-   if(typeof entry.original==='boolean')setStatus(speciesRows.filter(isOriginal),entry.original);
-   if(entry.variant&&typeof entry.variant==='object')for(const [name,value] of Object.entries(entry.variant)){
-    if(name==='shadow')setStatus(speciesRows.filter(isShadow),value);
-    else if(name==='mega')setStatus(speciesRows.filter(isMega),value);
-    else if(name==='dmax')setStatus(speciesRows.filter(isDmax),value);
-    else setStatus(speciesRows.filter(r=>isVariant(r)&&variantName(r)===name),value);
-   }
-  }
-  persist();$('status').textContent='Import applied: '+changed+' collection status changes. Unlisted entries were left unchanged.';
+  const changed=applyCollectionData(data,false);persist();$('status').textContent='Import applied: '+changed+' collection status changes. Unlisted entries were left unchanged.';
  }else if(Array.isArray(data.owned)){
   owned=new Set(data.owned.filter(k=>typeof k==='string'));persist();$('status').textContent='Legacy collected list imported successfully.';
  }else throw new Error('Unsupported JSON format');
