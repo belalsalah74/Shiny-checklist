@@ -239,7 +239,7 @@ function collectionVariantMatches(name,entryName,speciesRows){
   if(wanted===variant)return true;
   for(const species of speciesNames){
    if(wanted===variant+species||wanted===species+variant)return true;
-   if(species&&wanted.includes(species)&&wanted.replace(species,'')===variant)return true;
+   if(species&&wanted.includes(species)&&wanted.split(species).join('')===variant)return true;
   }
   return false;
  });
