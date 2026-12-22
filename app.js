@@ -225,6 +225,13 @@ function exportList(){
  const blob=new Blob([JSON.stringify({pokemon},null,2)],{type:'application/json'});
  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='shiny-scout-list.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+function exportText(){
+ const collected=rows.filter(r=>owned.has(key(r))).sort((a,b)=>a.dex-b.dex||a.pid.localeCompare(b.pid));
+ const lines=collected.map(r=>'#'+String(r.dex).padStart(4,'0')+' '+label(r)+(variantName(r)?' — '+variantName(r):' — Original'));
+ const content='Shiny Scout collection\\n'+collected.length+' collected entries\\n\\n'+(lines.length?lines.join('\\n'):'No collected Pokémon yet.');
+ const blob=new Blob([content],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='shiny-scout-list.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ $('status').textContent='Exported '+collected.length.toLocaleString()+' collected entries as a text file.';
+}
 function normalizeVariantText(value){return String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'')}
 function collectionVariantMatches(name,entryName,speciesRows){
  const wanted=normalizeVariantText(name),speciesNames=[entryName,...speciesRows.map(label)].map(normalizeVariantText).filter(Boolean);
@@ -301,7 +308,7 @@ async function exportCurrentViewImage(){
 ['search','generation','kind','wild','variants','shadows','megas','sort'].forEach(id=>$(id).addEventListener('input',render));
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{view=b.dataset.view;render()}));
 $('exportImage').addEventListener('click',exportCurrentViewImage);
-$('export').onclick=exportList;
+$('export').onclick=exportList;\n$('exportText').onclick=exportText;
 $('importBtn').onclick=()=>$('importFile').click();
 $('importFile').onchange=async e=>{try{const file=e.target.files[0];if(file)await importList(file)}catch(err){alert('Could not import this list: '+err.message)}finally{e.target.value=''}};
 $('clear').onclick=()=>{if(confirm('Clear all collected marks saved in this browser?')){owned.clear();persist()}};
