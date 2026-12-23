@@ -99,7 +99,7 @@ function matches(r){
  if(k==='mega'&&!isMega(r))return false;
  if(k==='variant'&&!isVariant(r))return false;
  if($('wild').checked&&r.wild===false)return false;
- if($('variants').value==='exclude'&&isVariant(r))return false;\n if($('dmax').value==='exclude'&&isDmax(r))return false;
+ if($('variants').value==='exclude'&&isVariant(r))return false;\n if(!$('dmax').checked&&isDmax(r))return false;
  if($('shadows').value==='exclude'&&isShadow(r))return false;
  if($('megas').value==='exclude'&&isMega(r))return false;
  const collected=owned.has(key(r));
