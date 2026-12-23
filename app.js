@@ -17,7 +17,7 @@ function isMega(r){return /\.fMEGA(?:_|$)/i.test(r.pid||'')}
 function isDmax(r){return /\.f(?:DYNAMAX|GIGANTAMAX)(?:_|$)/i.test(r.pid||'')}
 function isShadow(r){return /shadow/i.test((r.tag||'')+' '+(r.suffix||'')+' '+(r.pid||''))}
 function isOriginal(r){return r.pid==='pm'+r.dex}
-function isVariant(r){return !isOriginal(r)}
+function isVariant(r){return !isOriginal(r)&&!isDmax(r)}
 function isReleased(r){if(!r.debut)return false;const d=new Date(r.debut+'T00:00:00Z');return !Number.isNaN(+d)&&d<=new Date()}
 function key(r){return r.pid}
 function variantName(r){
@@ -99,7 +99,7 @@ function matches(r){
  if(k==='mega'&&!isMega(r))return false;
  if(k==='variant'&&!isVariant(r))return false;
  if($('wild').checked&&r.wild===false)return false;
- if($('variants').value==='exclude'&&isVariant(r))return false;
+ if($('variants').value==='exclude'&&isVariant(r))return false;\n if($('dmax').value==='exclude'&&isDmax(r))return false;
  if($('shadows').value==='exclude'&&isShadow(r))return false;
  if($('megas').value==='exclude'&&isMega(r))return false;
  const collected=owned.has(key(r));
@@ -305,7 +305,7 @@ async function exportCurrentViewImage(){
  }catch(err){$('status').textContent='Image export failed: '+err.message}
  finally{button.disabled=false;button.textContent=oldText}
 }
-['search','generation','kind','wild','variants','shadows','megas','sort'].forEach(id=>$(id).addEventListener('input',render));
+['search','generation','kind','wild','variants','dmax','shadows','megas','sort'].forEach(id=>$(id).addEventListener('input',render));
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{view=b.dataset.view;render()}));
 $('exportImage').addEventListener('click',exportCurrentViewImage);
 $('export').onclick=exportList;
